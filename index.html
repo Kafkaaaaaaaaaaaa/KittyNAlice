@@ -388,7 +388,7 @@ function outlineRows(raw) {
   }).join(''));
 }
 const Sprites = {};
-function compileSprites(pal, prefix, filter, source = SPR) {
+function compileSprites(pal, prefix, filter, source = SPR, post) {
   for (const [name, raw] of Object.entries(source)) {
     if (filter && !filter(name)) continue;
     const sc = /^cat/.test(name) ? CAT_SC : SC;
@@ -399,6 +399,7 @@ function compileSprites(pal, prefix, filter, source = SPR) {
     rows.forEach((row, yy) => { for (let xx = 0; xx < w; xx++) {
       const ch = row[xx]; if (ch && ch !== '.') { x.fillStyle = pal[ch] || '#ff00ff'; x.fillRect(xx * sc, yy * sc, sc, sc); }
     }});
+    if (post) post(name, x);
     const f = document.createElement('canvas'); f.width = c.width; f.height = c.height;
     const fx = f.getContext('2d'); fx.translate(f.width, 0); fx.scale(-1, 1); fx.drawImage(c, 0, 0);
     Sprites[prefix + name] = c; Sprites[prefix + name + '_flip'] = f;
@@ -458,7 +459,24 @@ const SPR_GOWN = {
   girl_lie: gownBody(SPR.girl_lie)
 };
 compileSprites(PAL_GOWN, 'o_', null, SPR_GOWN);
-const OUTFITS = [ { id: 'casual', label: 'Casual', pre: '' }, { id: 'gown', label: 'Bloody gown', pre: 'o_' } ];
+// Outfit "I ♥ MY CAT": white tee with the print drawn at 1px resolution on the chest, pink sweatpants (waistband + drawstring), white sneakers.
+const PAL_TEE = Object.assign({}, PAL, { J:'#f2a6c3', R:'#f6f3f0' });
+const SPR_TEE = {}; ['girl_idle', 'girl_walk', 'girl_walk2', 'girl_crouch', 'girl_lie'].forEach(k => { SPR_TEE[k] = SPR[k]; });
+function paintTeePrint(name, x) {
+  if (!/^girl_(idle|walk|walk2)$/.test(name)) return;
+  const bmp = (rows, ox, oy, col) => { x.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === 'X') x.fillRect(ox + i, oy + j, 1, 1); }); };
+  const I = ['XXXXX', '.XXX.', '.XXX.', '.XXX.', '.XXX.', '.XXX.', '.XXX.', 'XXXXX'];
+  const HEART = ['..XX.XX..', '.XXXXXXX.', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'];
+  const F = { M: ['X.X', 'XXX', 'XXX', 'X.X', 'X.X'], Y: ['X.X', 'X.X', '.X.', '.X.', '.X.'], C: ['XXX', 'X..', 'X..', 'X..', 'XXX'], A: ['.X.', 'X.X', 'XXX', 'X.X', 'X.X'], T: ['XXX', '.X.', '.X.', '.X.', '.X.'] };
+  const y0 = 30; // chest top inside the outlined sprite
+  bmp(I, 19, y0, '#15151d'); bmp(HEART, 26, y0, '#d6382f');
+  x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(28, y0 + 2, 1, 1); // heart shine
+  let tx = 18; 'MY CAT'.split('').forEach(ch => { if (ch === ' ') { tx += 2; return; } bmp(F[ch], tx, y0 + 9, '#0b0b0b'); tx += 4; });
+  x.fillStyle = '#f9cddd'; x.fillRect(15, 48, 24, 1); // waistband
+  x.fillStyle = '#ffffff'; x.fillRect(25, 49, 1, 3); x.fillRect(28, 49, 1, 3); // drawstring
+}
+compileSprites(PAL_TEE, 't_', null, SPR_TEE, paintTeePrint);
+const OUTFITS = [ { id: 'casual', label: 'Casual', pre: '' }, { id: 'gown', label: 'Bloody gown', pre: 'o_' }, { id: 'tee', label: 'Cat lover', pre: 't_' } ];
 let OUTFIT = 'casual';
 
 // ===== BACKGROUND (pre-rendered) =====
@@ -1270,7 +1288,7 @@ function setOutfit(id) {
   OUTFIT = id;
   Iustina.pre = OUTFITS.find(o => o.id === id).pre;
   try { localStorage.setItem('alice_outfit', id); } catch (e) {}
-  bubble(id === 'gown' ? 'Is it Halloween?' : 'Back to normal', Iustina.x, Iustina.y - 50);
+  bubble(id === 'gown' ? 'Is it Halloween?' : id === 'tee' ? 'I \u2665 my cats' : 'Back to normal', Iustina.x, Iustina.y - 50);
   G.bubbles[G.bubbles.length - 1].life = 260; // stays up until the outfit sheet is closed
   buildOutfitCards();
 }
