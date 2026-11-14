@@ -129,6 +129,7 @@
     <div class="dpanel" id="p-rest">
       <button class="act" onclick="action('sleep')"><span class="ic">&#x1F634;</span>Sleep</button>
       <button class="act" id="bed-btn" onclick="action('bed')"><span class="ic">&#x1F6CF;&#xFE0F;</span><span id="bed-label">Go home</span></button>
+      <button class="act" id="sleep-btn" onclick="action('bedtime')"><span class="ic">&#x1F319;</span><span id="sleep-label">Go to bed</span></button>
       <button class="act" onclick="action('smoke')"><span class="ic">&#x1F6AC;</span>Smoke</button>
       <button class="act" id="outfit-btn"><span class="ic">&#x1F457;</span>Outfit</button>
     </div>
@@ -159,7 +160,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('c'), ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const W = 320, H = 180, GROUND = 150, BED_X = 262, HOUSE_X = 282; // the cats' basket is inside Iustina's house, so they use her front door
-const G = { time: 0, frame: 0, coins: 0, muted: false, particles: [], bubbles: [], bowl: null, toy: null, treats: 0, inBed: false };
+const G = { time: 0, frame: 0, coins: 0, muted: false, particles: [], bubbles: [], bowl: null, toy: null, treats: 0, inBed: false, home: false };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const bondLevel = () => Math.floor(G.coins / 10) + 1;
 let ACTIVE = 'kitty';
@@ -982,7 +983,7 @@ function initCats() {
 // Switches the active cat. The one leaving walks into Iustina's house.
 function switchTo(id) {
   if (id === ACTIVE || !CATS[id]) return;
-  if (G.inBed) { bubble('Come out first!', DOOR_X - 6, GROUND - 40); return; }
+  if (G.inBed || G.home) { bubble('Come out first!', DOOR_X - 6, GROUND - 40); return; }
   if (Iustina.busy) return;
   const old = cat(), nu = CATS[id];
   if (old.state === 'held' || old.state === 'lift' || old.state === 'drop') { if (old.state === 'held') bubble('Put ' + old.name + ' down first', Iustina.x, Iustina.y - 90); return; }
@@ -1042,7 +1043,7 @@ window.action = function (type) {
   const c = cat(), st = c.stats;
   if (c.state === 'lift' || c.state === 'drop') return;
   if (c.state === 'held' && type !== 'hold' && type !== 'pet' && type !== 'kiss') { bubble('Put ' + c.name + ' down first', Iustina.x, Iustina.y - 50); return; }
-  if (G.inBed && type !== 'bed' && type !== 'pet') { bubble('Come out first!', DOOR_X - 6, GROUND - 40); return; }
+  if ((G.inBed || G.home) && type !== 'bed' && type !== 'bedtime' && !(G.inBed && type === 'pet')) { bubble('Come out first!', DOOR_X - 6, GROUND - 40); return; }
   switch (type) {
     case 'feed': {
       if (st.hunger >= 95) { bubble('Not hungry', c.x, c.y - 34); return; }
@@ -1145,7 +1146,7 @@ window.action = function (type) {
       else { st.hunger = clamp(st.hunger + 5, 0, 100); st.happy = clamp(st.happy + 8, 0, 100); bubble('Yum!', c.x, c.y - 34); particle('♥', c.x, c.y - 26, '#ff6f91'); sound('meow'); addCoins(1); }
       updateUI(); break;
     case 'smoke':
-      if (G.inBed) { bubble('Come out first!', DOOR_X - 6, GROUND - 40); return; }
+      if (G.inBed || G.home) { bubble('Come out first!', DOOR_X - 6, GROUND - 40); return; }
       if (Iustina.state !== 'idle' || !startTask()) return;
       Iustina.smoke(); break;
     case 'sleep':
@@ -1163,25 +1164,42 @@ window.action = function (type) {
         Iustina.crouchFor(380, () => { c.liftX = c.x; c.setState('lift'); });
       });
       break; }
-    case 'bed': {
-      const btn = $('bed-btn');
-      if (G.inBed) { // get up
-        G.inBed = false; Iustina.cb = null;
-        if (Iustina.state === 'lie') { Iustina.state = 'idle'; Iustina.x = DOOR_X - 6; Iustina.dir = -1; sound('click'); }
+    case 'bed': { // Go home / Come out: she walks into her house and stays awake
+      if (G.home) { // come out
+        G.home = false; G.inBed = false; Iustina.cb = null; Iustina.hidden = false;
+        if (Iustina.state === 'lie') { Iustina.state = 'idle'; sound('click'); }
         else if (Iustina.state === 'walk') Iustina.state = 'idle';
+        Iustina.x = DOOR_X - 6; Iustina.dir = -1;
         if (['toBed', 'hop', 'cuddle'].includes(c.state)) {
           c.setState('idle'); c.x = DOOR_X - 30; c.y = GROUND + 4; c.dir = -1; bubble('Mrrp!', c.x, c.y - 34);
         }
-        endTask(); $('bed-label').textContent = 'Go home'; return;
+        endTask(); setHomeLabels(); return;
       }
       if (!startTask()) return;
-      G.inBed = true; G.toy = null; G.bowl = null; $('bed-label').textContent = 'Come out';
+      G.home = true; G.toy = null; G.bowl = null; setHomeLabels();
       Iustina.goTo(DOOR_X, () => {
-        if (!G.inBed) return;
-        Iustina.dir = 1; Iustina.state = 'lie'; Iustina.x = DOOR_X; sound('click');
+        if (!G.home || G.inBed) return;
+        Iustina.dir = 1; Iustina.hidden = true; sound('click');
+        bubble('Home sweet home', DOOR_X, GROUND - 60);
+      });
+      break; }
+    case 'bedtime': { // Go to bed / Wake up
+      const toBedNow = () => {
+        Iustina.hidden = false; Iustina.dir = 1; Iustina.state = 'lie'; Iustina.x = DOOR_X; sound('click');
         bubble('Nap time~', DOOR_X, GROUND - 60);
         setTimeout(() => { if (G.inBed && Iustina.state === 'lie' && c.state !== 'held') c.setState('toBed'); }, 900);
-      });
+      };
+      if (G.inBed) { // wake up, but stay home
+        G.inBed = false; Iustina.state = 'idle'; Iustina.hidden = true; Iustina.cb = null; sound('click');
+        if (['toBed', 'hop', 'cuddle'].includes(c.state)) {
+          c.setState('idle'); c.x = DOOR_X - 30; c.y = GROUND + 4; c.dir = -1; bubble('Mrrp!', c.x, c.y - 34);
+        }
+        bubble('Yawn~', DOOR_X, GROUND - 60); setHomeLabels(); return;
+      }
+      if (G.home) { G.inBed = true; setHomeLabels(); toBedNow(); return; }
+      if (!startTask()) return;
+      G.home = true; G.inBed = true; G.toy = null; G.bowl = null; setHomeLabels();
+      Iustina.goTo(DOOR_X, () => { if (!G.inBed) return; toBedNow(); });
       break; }
   }
   updateUI();
@@ -1228,7 +1246,7 @@ function draw() {
       ctx.globalAlpha = 1; } }
   // Iustina's house (replaces the bed): glowing window, chimney smoke
   { ctx.drawImage(IHOUSE, IH_X0, IH_Y0);
-    const w = IH_WIN, asleep = G.inBed, inside = G.inBed || Iustina.hidden, night = 1 - daylight(localHour());
+    const w = IH_WIN, asleep = G.inBed, inside = G.home || G.inBed || Iustina.hidden, night = 1 - daylight(localHour());
     const lit = inside ? !asleep : night > 0.35;
     ctx.fillStyle = lit ? '#ffd98a' : mixHex('#6d9fd0', '#1a2038', night); ctx.fillRect(w.x, w.y, w.w, w.h);
     ctx.fillStyle = 'rgba(255,255,255,' + (0.3 * (1 - night)) + ')'; ctx.fillRect(w.x, w.y, w.w, 3);
@@ -1283,6 +1301,7 @@ $('tab-ticky').addEventListener('click', () => switchTo('ticky'));
 load();
 initCats();
 updateUI();
+function setHomeLabels() { $('bed-label').textContent = G.home ? 'Come out' : 'Go home'; $('sleep-label').textContent = G.inBed ? 'Wake up' : 'Go to bed'; }
 function setOutfit(id) {
   if (!OUTFITS.some(o => o.id === id)) return;
   OUTFIT = id;
@@ -1676,13 +1695,13 @@ bubble('Hi ' + cat().name + '!', cat().x, GROUND - 50);
     if (closing) return; closing = true; const o = origin || { x: innerWidth / 2, y: innerHeight / 2 };
     panel.style.transition = 'clip-path .5s cubic-bezier(.6,0,.8,.4)'; panel.style.clipPath = 'circle(0px at ' + o.x + 'px ' + o.y + 'px)';
     setTimeout(() => { panel.classList.remove('open'); panel.style.clipPath = ''; cancelAnimationFrame(raf); closing = false;
-      if (Iustina.hidden) { Iustina.hidden = false; Iustina.dir = 1; if (Iustina.enteredFlat) { Iustina.enteredFlat = false; endTask(); bubble('Back outside', Iustina.x, Iustina.y - 90); } } }, 520);
+      if (Iustina.hidden && !G.home) { Iustina.hidden = false; Iustina.dir = 1; if (Iustina.enteredFlat) { Iustina.enteredFlat = false; endTask(); bubble('Back outside', Iustina.x, Iustina.y - 90); } } }, 520);
   }
   const canvasPoint = (cx, cy) => { const r = $('c').getBoundingClientRect(); return { x: r.left + cx / W * r.width, y: r.top + cy / H * r.height }; };
   function openBed(fromFlat) { mode = 'bed'; bedSig = ''; buildBedroom(); origin = canvasPoint(IH_WIN.x + IH_WIN.w / 2, IH_WIN.y + IH_WIN.h / 2); openedAt = performance.now(); showPanel(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); }
   // tapping the flat: she walks to her front door, steps inside, and the screen irises into her bedroom
   function enterFlat() {
-    if (G.inBed || Iustina.state === 'lie') { openBed(true); return; }
+    if (G.home || G.inBed || Iustina.state === 'lie') { openBed(true); return; }
     if (!startTask()) { if (cat().state === 'held') bubble('Put ' + cat().name + ' down first', Iustina.x, Iustina.y - 90); return; }
     Iustina.enteredFlat = true;
     Iustina.goTo(DOOR_X, () => { Iustina.dir = 1; setTimeout(() => { Iustina.hidden = true; sound('click'); setTimeout(() => openBed(true), 260); }, 200); });
