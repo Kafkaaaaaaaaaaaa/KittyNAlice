@@ -1247,7 +1247,6 @@ function draw() {
     line('8591436477', 26 + bob, night > 0.5 ? '#ffd1e6' : '#fff1f8');
     line("I love you and you'd know where to find me", 38 + bob, night > 0.5 ? '#ffe3f0' : '#ffffff');
     line('like you did last time', 49 + bob, night > 0.5 ? '#ffe3f0' : '#ffffff');
-    const hp = 0.55 + 0.45 * Math.abs(Math.sin(G.time * 2)); ctx.fillStyle = 'rgba(255,90,130,' + hp + ')'; ctx.fillText('\u2665', cx + 32, 26 + bob);
     ctx.restore(); }
   ctx.drawImage(bg, 0, 0);
   ctx.fillStyle = 'rgba(150,215,100,' + (0.3 * light) + ')'; ctx.fillRect(0, 118, W, H - 118); // sunlit grass
