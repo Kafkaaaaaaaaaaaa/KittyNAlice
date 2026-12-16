@@ -85,6 +85,10 @@
   .ocard canvas { width:100%; height:auto; aspect-ratio:1/1; background:#2c2c5c; border-radius:8px; image-rendering:pixelated; display:block; }
   .ocard .lab { font-weight:700; font-size:13px; margin-top:8px; }
   #outfit-close { width:100%; min-height:48px; border:0; border-radius:12px; background:var(--accent); color:var(--ink); font-weight:800; font-size:14px; cursor:pointer; }
+  #stage { position:relative; }
+  #music-btn { position:absolute; top:8px; right:8px; width:34px; height:34px; border-radius:50%; border:2px solid rgba(255,255,255,.7); background:rgba(20,16,32,.65); color:#fff; font-size:16px; line-height:1; cursor:pointer; padding:0; z-index:5; -webkit-tap-highlight-color:transparent; }
+  #music-btn.off { color:rgba(255,255,255,.5); }
+  #music-btn.off::after { content:''; position:absolute; left:6px; right:6px; top:50%; height:2px; background:#fff; transform:rotate(-40deg); border-radius:1px; }
 </style>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -108,7 +112,7 @@
     <div class="stat"><span class="ic">&#x2728;</span><div class="bar"><div class="fill" id="b-clean" style="background:#5fcde4"></div></div></div>
   </div>
 
-  <div id="stage"><canvas id="c" width="320" height="180"></canvas></div>
+  <div id="stage"><canvas id="c" width="320" height="180"></canvas><button id="music-btn" aria-label="Music on/off" title="Music on/off">&#x266B;</button></div>
 
   <div id="dock">
     <div class="dtabs">
@@ -1750,9 +1754,13 @@ document.querySelectorAll('.dtabs button').forEach(b => b.addEventListener('clic
 
 // ===== BACKGROUND MUSIC (20% volume; browsers only allow audio after a first tap) =====
 const bgm = new Audio('bgm.mp3'); bgm.loop = true; bgm.volume = 0.2; bgm.preload = 'none';
-let bgmOn = false;
-function startBgm() { if (bgmOn) return; const p = bgm.play(); if (p && p.then) p.then(() => { bgmOn = true; }).catch(() => {}); else bgmOn = true; }
+let bgmOn = false, bgmMuted = false; try { bgmMuted = localStorage.getItem('bgmMuted') === '1'; } catch (e) {}
+const musicBtn = document.getElementById('music-btn'); musicBtn.classList.toggle('off', bgmMuted);
+function startBgm() { if (bgmOn || bgmMuted) return; const p = bgm.play(); if (p && p.then) p.then(() => { bgmOn = true; }).catch(() => {}); else bgmOn = true; }
 ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => document.addEventListener(ev, startBgm, { passive: true }));
+musicBtn.addEventListener('click', e => { e.stopPropagation(); if (!bgmMuted && !bgmOn) { startBgm(); return; } // first tap just starts the music
+  bgmMuted = !bgmMuted; musicBtn.classList.toggle('off', bgmMuted); try { localStorage.setItem('bgmMuted', bgmMuted ? '1' : '0'); } catch (err) {}
+  if (bgmMuted) { bgm.pause(); bgmOn = false; } else startBgm(); });
 document.addEventListener('visibilitychange', () => { if (!bgmOn) return; if (document.hidden) bgm.pause(); else bgm.play().catch(() => {}); });
 requestAnimationFrame(loop);
 </script>
