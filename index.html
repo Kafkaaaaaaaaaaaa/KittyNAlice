@@ -1239,16 +1239,6 @@ function draw() {
   // warm glow near sunrise / sunset
   const glow = 1 - Math.abs(light * 2 - 1);
   if (glow > 0.05 && light > 0.001) { const gr = ctx.createLinearGradient(0, 30, 0, 118); gr.addColorStop(0, 'rgba(255,150,90,0)'); gr.addColorStop(1, 'rgba(255,140,80,' + (0.38 * glow) + ')'); ctx.fillStyle = gr; ctx.fillRect(0, 30, W, 88); }
-  { // a message written across the sky: soft cream-pink by night (with a glow), white with a shadow by day
-    const night = 1 - light, bob = Math.round(Math.sin(G.time * 0.8)), cx = 120;
-    ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 8px "Courier New",monospace';
-    const line = (t, y, col) => { ctx.fillStyle = 'rgba(70,60,140,' + (0.5 * light) + ')'; ctx.fillText(t, cx + 1, y + 1);
-      if (night > 0.3) { ctx.shadowColor = 'rgba(255,170,210,' + night + ')'; ctx.shadowBlur = 5; }
-      ctx.fillStyle = col; ctx.fillText(t, cx, y); ctx.shadowBlur = 0; };
-    line('8591436477', 26 + bob, night > 0.5 ? '#ffd1e6' : '#fff1f8');
-    line("I love you and you'd know where to find me", 38 + bob, night > 0.5 ? '#ffe3f0' : '#ffffff');
-    line('like you did last time', 49 + bob, night > 0.5 ? '#ffe3f0' : '#ffffff');
-    ctx.restore(); }
   ctx.drawImage(bg, 0, 0);
   ctx.fillStyle = 'rgba(150,215,100,' + (0.3 * light) + ')'; ctx.fillRect(0, 118, W, H - 118); // sunlit grass
   { const hg = ctx.createLinearGradient(0, 70, 0, 124); hg.addColorStop(0, 'rgba(150,195,240,0)'); hg.addColorStop(1, 'rgba(150,195,240,' + (0.42 * light) + ')'); ctx.fillStyle = hg; ctx.fillRect(0, 70, W, 54); } // daylight haze on the hills
@@ -1290,6 +1280,11 @@ function draw() {
   });
   ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(10,10,40,' + (0.28 * (1 - light)) + ')'; ctx.fillRect(0, 0, W, H);
+  { // the number, bottom-left, drawn last so the night tint never dims it
+    ctx.save(); ctx.font = 'bold 8px "Courier New",monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const t = '8591436477', w = Math.ceil(ctx.measureText(t).width) + 8, x = 3, y = H - 14;
+    ctx.fillStyle = 'rgba(20,16,32,.82)'; ctx.fillRect(x, y, w, 11); ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w, 1); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x, y + 10, w, 1);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(t, x + 4, y + 8); ctx.restore(); }
 }
 
 // ===== LOOP =====
