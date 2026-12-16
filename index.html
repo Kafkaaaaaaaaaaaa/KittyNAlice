@@ -1748,6 +1748,12 @@ document.querySelectorAll('.dtabs button').forEach(b => b.addEventListener('clic
   document.querySelectorAll('.dpanel').forEach(pn => pn.classList.toggle('on', pn.id === 'p-' + b.dataset.tab));
 }));
 
+// ===== BACKGROUND MUSIC (20% volume; browsers only allow audio after a first tap) =====
+const bgm = new Audio('bgm.mp3'); bgm.loop = true; bgm.volume = 0.2; bgm.preload = 'none';
+let bgmOn = false;
+function startBgm() { if (bgmOn) return; const p = bgm.play(); if (p && p.then) p.then(() => { bgmOn = true; }).catch(() => {}); else bgmOn = true; }
+['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => document.addEventListener(ev, startBgm, { passive: true }));
+document.addEventListener('visibilitychange', () => { if (!bgmOn) return; if (document.hidden) bgm.pause(); else bgm.play().catch(() => {}); });
 requestAnimationFrame(loop);
 </script>
 </body>
